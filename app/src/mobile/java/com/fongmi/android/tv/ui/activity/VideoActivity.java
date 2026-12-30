@@ -386,8 +386,12 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     }
 
     public static void file(FragmentActivity activity, String path) {
+        file(activity, path, null);
+    }
+
+    public static void file(FragmentActivity activity, String path, String title) {
         if (TextUtils.isEmpty(path)) return;
-        String name = new File(path).getName();
+        String name = TextUtils.isEmpty(title) ? new File(path).getName() : title;
         start(activity, SiteApi.PUSH, "file://" + path, name);
     }
 
@@ -763,6 +767,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     @SuppressLint("ClickableViewAccessibility")
     protected void initEvent() {
         mBinding.name.setOnClickListener(view -> onName());
+        mBinding.download.setOnClickListener(view -> onDownload());
+        mBinding.download.setOnLongClickListener(view -> { DownloadActivity.start(this); return true; });
         mBinding.more.setOnClickListener(view -> onMore());
         mBinding.shortDisplay.setOnClickListener(view -> onShortDisplay());
         mBinding.search.setOnClickListener(view -> onSearch());
@@ -1646,6 +1652,69 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         mFlagAdapter.reverse();
         setEpisodeAdapter(flag.getEpisodes());
         if (scroll) scrollEpisodeToSelected();
+    }
+
+    public void downloadCurrent(String episodeName) {
+        String name = getName();
+        if (!TextUtils.isEmpty(episodeName)) name = TextUtils.isEmpty(name) ? episodeName : name + " " + episodeName;
+        if (player() == null) return;
+        com.fongmi.android.tv.download.DownloadManager.get().enqueue(name, getPic(), player().getUrl(), player().getHeaders());
+    }
+
+    private void onDownload() {
+        List<Episode> items = mEpisodeAdapter.getItems();
+        if (items.size() > 1) {
+            com.fongmi.android.tv.ui.dialog.DownloadDialog.create().episodes(items).show(this);
+            return;
+        }
+        String episodeName = items.isEmpty() ? "" : items.get(0).getName();
+        downloadCurrent(episodeName);
+    }
+
+    public void downloadEpisodes(List<Episode> targets) {
+        if (targets == null || targets.isEmpty()) return;
+        if (player() != null && targets.size() == 1 && targets.get(0).isSelected() && !TextUtils.isEmpty(player().getUrl())) {
+            downloadCurrent(targets.get(0).getName());
+            return;
+        }
+        String siteKey = getKey();
+        String flag = getFlag() == null ? "" : getFlag().getFlag();
+        String vodName = getName();
+        String vodPic = getPic();
+        String currentUrl = player() == null ? "" : player().getUrl();
+        java.util.Map<String, String> currentHeaders = player() == null ? null : player().getHeaders();
+        Notify.show(getString(R.string.download_batch_resolving, targets.size()));
+        new Thread(() -> {
+            java.util.concurrent.atomic.AtomicInteger added = new java.util.concurrent.atomic.AtomicInteger();
+            for (Episode episode : targets) {
+                String name = TextUtils.isEmpty(episode.getName()) ? vodName : (TextUtils.isEmpty(vodName) ? episode.getName() : vodName + " " + episode.getName());
+                if (episode.isSelected() && !TextUtils.isEmpty(currentUrl)) {
+                    App.post(() -> {
+                        if (com.fongmi.android.tv.download.DownloadManager.get().enqueue(name, vodPic, currentUrl, currentHeaders)) {
+                            added.incrementAndGet();
+                        }
+                    });
+                    continue;
+                }
+                try {
+                    Result res = SiteApi.playerContent(siteKey, flag, episode.getUrl());
+                    String realUrl = res.getRealUrl();
+                    java.util.Map<String, String> headers = res.getHeader();
+                    if (!TextUtils.isEmpty(realUrl)) {
+                        App.post(() -> {
+                            if (com.fongmi.android.tv.download.DownloadManager.get().enqueue(name, vodPic, realUrl, headers)) {
+                                added.incrementAndGet();
+                            }
+                        });
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+            App.post(() -> {
+                int count = added.get();
+                if (count > 0) Notify.show(getString(R.string.download_batch_added, count));
+            });
+        }, "batch-dl-resolve").start();
     }
 
     private void onName() {
