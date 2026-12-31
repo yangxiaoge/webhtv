@@ -223,18 +223,48 @@ public class Download implements Diffable<Download> {
     }
 
     /**
-     * 按最后一个空格拆分剧名，老数据无需迁移即可自动分组
+     * 智能拆分剧名与集名，兼容中文网盘长文件名与英文带空格剧名
      */
     public String getSeriesName() {
         String name = getVodName().trim();
-        int idx = name.lastIndexOf(' ');
+        int idx = findSplitIndex(name);
         return idx > 0 ? name.substring(0, idx).trim() : name;
     }
 
     public String getEpisodeLabel() {
         String name = getVodName().trim();
-        int idx = name.lastIndexOf(' ');
+        int idx = findSplitIndex(name);
         return idx > 0 ? name.substring(idx + 1).trim() : name;
+    }
+
+    /**
+     * 返回适合下载列表展示的简洁集名；长网盘文件名优先提炼集数与清晰度
+     */
+    public String getDisplayEpisodeLabel() {
+        String raw = getEpisodeLabel();
+        if (raw.length() <= 20) return raw;
+        java.util.regex.Matcher ep = EPISODE_PATTERN.matcher(raw);
+        if (!ep.find()) return raw;
+        String token = ep.group().toUpperCase(java.util.Locale.ROOT);
+        java.util.regex.Matcher res = RESOLUTION_PATTERN.matcher(raw);
+        if (res.find()) return token + " · " + res.group();
+        return token;
+    }
+
+    private static final java.util.regex.Pattern SPLIT_MARKER_PATTERN = java.util.regex.Pattern.compile(
+            "\\s+(?=(?:第\\s*\\d+\\s*[集话期]|S\\d+E\\d+|EP?\\d+|\\[|\\d{3,4}[pP]|4[kK]|HD|BD|TC|TS|抢先|国语|粤语|中字))",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern EPISODE_PATTERN = java.util.regex.Pattern.compile(
+            "(?:第\\s*\\d+\\s*[集话期]|S\\d+E\\d+|EP\\d+|(?<![A-Za-z0-9])E\\d{1,3}(?![A-Za-z0-9]))",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern RESOLUTION_PATTERN = java.util.regex.Pattern.compile(
+            "(?:2160[pP]|1080[pP]|720[pP]|4[kK])",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+
+    private static int findSplitIndex(String name) {
+        java.util.regex.Matcher m = SPLIT_MARKER_PATTERN.matcher(name);
+        if (m.find() && m.start() > 0) return m.start();
+        return name.lastIndexOf(' ');
     }
 
     public Download save() {

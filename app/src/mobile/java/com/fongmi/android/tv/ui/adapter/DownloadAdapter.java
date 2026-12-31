@@ -186,8 +186,14 @@ public class DownloadAdapter extends RecyclerView.Adapter<DownloadAdapter.ViewHo
     }
 
     private void bindItem(Context context, AdapterDownloadBinding binding, Download item) {
-        // 二级剧集页标题栏已展示剧名，此处只显示集名避免长标题截断集数
-        binding.name.setText(mSeriesMode ? item.getEpisodeLabel() : item.getVodName());
+        // 二级剧集页仅显示提炼后的集名，一级单集页显示“剧名 · 简洁集名”
+        if (mSeriesMode) {
+            binding.name.setText(item.getDisplayEpisodeLabel());
+        } else {
+            String series = item.getSeriesName();
+            String ep = item.getDisplayEpisodeLabel();
+            binding.name.setText(series.equals(ep) ? series : series + " " + ep);
+        }
         binding.progress.setProgress(item.getProgress());
         binding.progress.setVisibility(item.isCompleted() ? View.GONE : View.VISIBLE);
         binding.status.setText(formatStatus(context, item));
