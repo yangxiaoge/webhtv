@@ -85,6 +85,7 @@ public class DownloadActivity extends BaseActivity implements DownloadAdapter.On
         mBinding.recycler.setLayoutManager(new LinearLayoutManager(this));
         mBinding.recycler.setItemAnimator(null);
         mBinding.recycler.setAdapter(mAdapter = new DownloadAdapter(this));
+        mAdapter.setSeriesMode(!TextUtils.isEmpty(mSeriesName));
     }
 
     private void refreshList() {

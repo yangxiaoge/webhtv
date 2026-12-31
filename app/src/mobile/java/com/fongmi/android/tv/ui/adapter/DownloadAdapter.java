@@ -25,9 +25,14 @@ public class DownloadAdapter extends RecyclerView.Adapter<DownloadAdapter.ViewHo
 
     private final List<Entry> mItems = new ArrayList<>();
     private final OnClickListener mListener;
+    private boolean mSeriesMode;
 
     public DownloadAdapter(OnClickListener listener) {
         this.mListener = listener;
+    }
+
+    public void setSeriesMode(boolean seriesMode) {
+        this.mSeriesMode = seriesMode;
     }
 
     public interface OnClickListener {
@@ -181,7 +186,8 @@ public class DownloadAdapter extends RecyclerView.Adapter<DownloadAdapter.ViewHo
     }
 
     private void bindItem(Context context, AdapterDownloadBinding binding, Download item) {
-        binding.name.setText(item.getVodName());
+        // 二级剧集页标题栏已展示剧名，此处只显示集名避免长标题截断集数
+        binding.name.setText(mSeriesMode ? item.getEpisodeLabel() : item.getVodName());
         binding.progress.setProgress(item.getProgress());
         binding.progress.setVisibility(item.isCompleted() ? View.GONE : View.VISIBLE);
         binding.status.setText(formatStatus(context, item));
