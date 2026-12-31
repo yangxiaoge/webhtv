@@ -30,6 +30,8 @@ public class DirectDownloader implements VideoDownloader {
 
     private static final long PROGRESS_INTERVAL_MS = 500;
     private static final int BUFFER_SIZE = 16 * 1024;
+    private static final int MAX_RETRIES = 3;
+    private static final long RETRY_BACKOFF_MS = 1000;
     private static final Pattern DISPOSITION_FILE_PATTERN = Pattern.compile("filename\\*?=(?:UTF-8'')?\"?([^\";\\r\\n]+)\"?", Pattern.CASE_INSENSITIVE);
 
     private final Download task;
@@ -86,85 +88,107 @@ public class DirectDownloader implements VideoDownloader {
 
     private void execute(Callback callback) {
         File partFile = new File(target.getAbsolutePath() + ".part");
-        long existing = partFile.isFile() ? partFile.length() : 0;
-        try {
-            Request.Builder builder = new Request.Builder().url(task.getUrl()).tag(task.getId());
-            applyHeaders(builder, task.getHeader());
-            if (existing > 0) builder.header("Range", "bytes=" + existing + "-");
-            Call current = OkHttp.client().newCall(builder.build());
-            call = current;
-            if (paused || canceled) {
-                current.cancel();
-                if (paused) callback.onPaused();
+        Exception lastError = null;
+        for (int attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+            if (canceled) return;
+            if (paused) {
+                callback.onPaused();
                 return;
             }
-            try (Response response = current.execute()) {
-                if (response.code() == 416 && existing > 0) {
-                    if (partFile.renameTo(target)) {
-                        callback.onSuccess(target);
-                        return;
-                    }
+            if (attempt > 0) {
+                try {
+                    Thread.sleep(RETRY_BACKOFF_MS * attempt);
+                } catch (InterruptedException ignored) {
+                    if (paused) callback.onPaused();
+                    return;
                 }
-                if (!response.isSuccessful()) {
-                    throw new IOException("HTTP " + response.code());
+            }
+            long existing = partFile.isFile() ? partFile.length() : 0;
+            try {
+                Request.Builder builder = new Request.Builder().url(task.getUrl()).tag(task.getId());
+                applyHeaders(builder, task.getHeader());
+                if (existing > 0) builder.header("Range", "bytes=" + existing + "-");
+                Call current = OkHttp.client().newCall(builder.build());
+                call = current;
+                if (paused || canceled) {
+                    current.cancel();
+                    if (paused) callback.onPaused();
+                    return;
                 }
-                boolean append = existing > 0 && response.code() == 206;
-                if (!append) existing = 0;
-                ResponseBody body = response.body();
-                if (body == null) throw new IOException("Empty response body");
-                long contentLen = body.contentLength();
-                long total = contentLen > 0 ? contentLen + existing : task.getTotalSize();
-
-                long downloaded = existing;
-                long sampleTime = System.currentTimeMillis();
-                long sampleBytes = downloaded;
-                long lastNotify = 0;
-                byte[] buffer = new byte[BUFFER_SIZE];
-
-                try (InputStream in = body.byteStream(); FileOutputStream out = new FileOutputStream(partFile, append)) {
-                    int read;
-                    while ((read = in.read(buffer)) != -1) {
-                        if (canceled) return;
-                        if (paused) {
-                            callback.onPaused();
+                try (Response response = current.execute()) {
+                    if (response.code() == 416 && existing > 0) {
+                        if (partFile.renameTo(target)) {
+                            callback.onSuccess(target);
                             return;
                         }
-                        out.write(buffer, 0, read);
-                        downloaded += read;
-                        long now = System.currentTimeMillis();
-                        if (now - lastNotify >= PROGRESS_INTERVAL_MS) {
-                            lastNotify = now;
-                            long elapsed = Math.max(1, now - sampleTime);
-                            long speed = (downloaded - sampleBytes) * 1000L / elapsed;
-                            if (elapsed >= 1000) {
-                                sampleTime = now;
-                                sampleBytes = downloaded;
+                    }
+                    if (!response.isSuccessful()) {
+                        throw new IOException("HTTP " + response.code());
+                    }
+                    boolean append = existing > 0 && response.code() == 206;
+                    if (!append) existing = 0;
+                    ResponseBody body = response.body();
+                    if (body == null) throw new IOException("Empty response body");
+                    long contentLen = body.contentLength();
+                    long total = contentLen > 0 ? contentLen + existing : task.getTotalSize();
+
+                    long downloaded = existing;
+                    long sampleTime = System.currentTimeMillis();
+                    long sampleBytes = downloaded;
+                    long lastNotify = 0;
+                    byte[] buffer = new byte[BUFFER_SIZE];
+
+                    try (InputStream in = body.byteStream(); FileOutputStream out = new FileOutputStream(partFile, append)) {
+                        int read;
+                        while ((read = in.read(buffer)) != -1) {
+                            if (canceled) return;
+                            if (paused) {
+                                callback.onPaused();
+                                return;
                             }
-                            int progress = total > 0 ? (int) Math.min(99, downloaded * 100L / total) : task.getProgress();
-                            callback.onProgress(progress, downloaded, total, Math.max(0, speed));
+                            out.write(buffer, 0, read);
+                            downloaded += read;
+                            long now = System.currentTimeMillis();
+                            if (now - lastNotify >= PROGRESS_INTERVAL_MS) {
+                                lastNotify = now;
+                                long elapsed = Math.max(1, now - sampleTime);
+                                long speed = (downloaded - sampleBytes) * 1000L / elapsed;
+                                if (elapsed >= 1000) {
+                                    sampleTime = now;
+                                    sampleBytes = downloaded;
+                                }
+                                int progress = total > 0 ? (int) Math.min(99, downloaded * 100L / total) : task.getProgress();
+                                callback.onProgress(progress, downloaded, total, Math.max(0, speed));
+                            }
                         }
                     }
+                    if (canceled) return;
+                    if (paused) {
+                        callback.onPaused();
+                        return;
+                    }
+                    File output = resolveOutputFile(response);
+                    if (output.exists()) output.delete();
+                    if (!partFile.renameTo(output)) {
+                        throw new IOException("Rename failed: " + output.getName());
+                    }
+                    callback.onProgress(100, downloaded, downloaded, 0);
+                    callback.onSuccess(output);
+                    return;
                 }
+            } catch (Exception e) {
+                lastError = e;
                 if (canceled) return;
                 if (paused) {
                     callback.onPaused();
                     return;
                 }
-                File output = resolveOutputFile(response);
-                if (output.exists()) output.delete();
-                if (!partFile.renameTo(output)) {
-                    throw new IOException("Rename failed: " + output.getName());
-                }
-                callback.onProgress(100, downloaded, downloaded, 0);
-                callback.onSuccess(output);
+            } finally {
+                call = null;
             }
-        } catch (Exception e) {
-            if (canceled) return;
-            if (paused) callback.onPaused();
-            else callback.onError(TextUtils.isEmpty(e.getMessage()) ? "Download error" : e.getMessage());
-        } finally {
-            call = null;
         }
+        String msg = lastError == null || TextUtils.isEmpty(lastError.getMessage()) ? "Download error" : lastError.getMessage();
+        callback.onError(msg);
     }
 
     private File resolveOutputFile(Response response) {

@@ -281,9 +281,7 @@ public class DownloadManager {
     private boolean isUnsupportedUrl(String url) {
         String lower = url.toLowerCase();
         return lower.startsWith("file:")
-                || lower.startsWith("content:")
-                || lower.startsWith("http://127.0.0.1")
-                || lower.startsWith("http://localhost");
+                || lower.startsWith("content:");
     }
 
     private boolean isM3u8Url(String url) {

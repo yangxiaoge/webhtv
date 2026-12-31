@@ -117,7 +117,7 @@ public final class KernelPerformanceSetting {
 
     public static boolean isAudioPassThrough(int kernel) {
         ensureMigrated();
-        return Prefers.getBoolean(key(kernel, "audio_pass_through"), true);
+        return Prefers.getBoolean(key(kernel, "audio_pass_through"), false);
     }
 
     public static void putAudioPassThrough(int kernel, boolean value) {
@@ -292,7 +292,7 @@ public final class KernelPerformanceSetting {
         int preloadThreads = clamp(Prefers.getInt("preload_threads", PreloadSetting.DEFAULT_THREADS), PreloadSetting.MIN_THREADS, PreloadSetting.MAX_THREADS);
         int preloadSize = closestPreloadSize(Prefers.getInt("preload_size", PreloadSetting.MIN_SIZE_MB));
         int preloadTime = clamp(Prefers.getInt("preload_time", PreloadSetting.DEFAULT_TIME_SECONDS), PreloadSetting.MIN_TIME_SECONDS, PreloadSetting.MAX_TIME_SECONDS);
-        boolean audioPass = Prefers.getBoolean("audio_pass_through", true);
+        boolean audioPass = Prefers.getBoolean("audio_pass_through", false);
         boolean preferAac = Prefers.getBoolean("prefer_aac");
         boolean audioPrefer = Prefers.getBoolean("audio_prefer");
         boolean videoPrefer = Prefers.getBoolean("video_prefer");
