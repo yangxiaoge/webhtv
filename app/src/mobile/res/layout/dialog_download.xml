@@ -4,15 +4,25 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:orientation="vertical"
-    android:paddingBottom="16dp">
+    android:paddingBottom="20dp">
+
+    <View
+        android:layout_width="36dp"
+        android:layout_height="4dp"
+        android:layout_gravity="center_horizontal"
+        android:layout_marginTop="10dp"
+        android:layout_marginBottom="4dp"
+        android:alpha="0.3"
+        android:background="@color/black" />
 
     <androidx.appcompat.widget.LinearLayoutCompat
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="16dp"
+        android:paddingStart="20dp"
+        android:paddingTop="8dp"
+        android:paddingEnd="12dp"
         android:paddingBottom="8dp">
 
         <com.google.android.material.textview.MaterialTextView
@@ -21,23 +31,32 @@
             android:layout_weight="1"
             android:text="@string/download_batch_title"
             android:textColor="?attr/colorOnSurface"
-            android:textSize="16sp" />
+            android:textSize="17sp"
+            android:textStyle="bold" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/selectAll"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="36dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:minWidth="0dp"
-            android:text="@string/download_select_all" />
+            android:paddingHorizontal="10dp"
+            android:text="@string/download_select_all"
+            android:textSize="13sp" />
 
         <com.google.android.material.button.MaterialButton
             android:id="@+id/manage"
             style="@style/Widget.Material3.Button.TextButton"
             android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+            android:layout_height="36dp"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
             android:minWidth="0dp"
-            android:text="@string/download_action_list" />
+            android:paddingHorizontal="10dp"
+            android:text="@string/download_action_list"
+            android:textSize="13sp" />
 
     </androidx.appcompat.widget.LinearLayoutCompat>
 
@@ -46,15 +65,24 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:clipToPadding="false"
-        android:paddingHorizontal="16dp"
-        android:paddingVertical="4dp" />
+        android:overScrollMode="never"
+        android:paddingHorizontal="20dp"
+        android:paddingVertical="8dp" />
 
     <com.google.android.material.button.MaterialButton
         android:id="@+id/confirm"
+        style="@style/Widget.Material3.Button"
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
+        android:layout_height="46dp"
         android:layout_marginHorizontal="20dp"
         android:layout_marginTop="12dp"
-        android:text="@string/download_start_selected" />
+        android:insetTop="0dp"
+        android:insetBottom="0dp"
+        android:text="@string/download_start_selected"
+        android:textColor="?attr/colorOnPrimary"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        app:backgroundTint="?attr/colorPrimary"
+        app:cornerRadius="23dp" />
 
 </androidx.appcompat.widget.LinearLayoutCompat>

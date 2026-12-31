@@ -18,6 +18,7 @@ import com.fongmi.android.tv.databinding.AdapterEpisodeGridBinding;
 import com.fongmi.android.tv.databinding.DialogDownloadBinding;
 import com.fongmi.android.tv.ui.activity.DownloadActivity;
 import com.fongmi.android.tv.ui.activity.VideoActivity;
+import com.fongmi.android.tv.ui.custom.SpaceItemDecoration;
 import com.fongmi.android.tv.utils.Notify;
 
 import java.util.ArrayList;
@@ -62,6 +63,7 @@ public class DownloadDialog extends BaseBottomSheetDialog {
         }
         int span = calcSpanCount();
         binding.recycler.setLayoutManager(new GridLayoutManager(requireContext(), span));
+        binding.recycler.addItemDecoration(new SpaceItemDecoration(span, 8));
         binding.recycler.setAdapter(adapter = new SelectAdapter());
         updateFooter();
     }
@@ -98,6 +100,7 @@ public class DownloadDialog extends BaseBottomSheetDialog {
     private void updateFooter() {
         int count = selectedPositions.size();
         binding.confirm.setText(getString(R.string.download_start_selected, count));
+        binding.confirm.setAlpha(count > 0 ? 1f : 0.45f);
         binding.selectAll.setText(count == episodes.size() && !episodes.isEmpty() ? R.string.download_unselect_all : R.string.download_select_all);
     }
 
