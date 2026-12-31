@@ -53,8 +53,8 @@ import java.util.concurrent.TimeoutException;
 public class Updater implements UpdateTransfer.Callback, UpdateListener {
 
     private static final String DEFAULT_RELEASE_NOTES = "手动触发 GitHub Actions 构建发布。";
-    private static final long UPDATE_CHECK_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(10);
-    private static final long GITHUB_REQUEST_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(4);
+    private static final long UPDATE_CHECK_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(15);
+    private static final long GITHUB_REQUEST_TIMEOUT_MS = TimeUnit.SECONDS.toMillis(10);
     private static final Map<String, String> GITHUB_API_HEADERS = Map.of("Accept", "application/vnd.github+json", "X-GitHub-Api-Version", "2022-11-28");
     private static final Map<String, String> GITHUB_ASSET_HEADERS = Map.of("Accept", "application/octet-stream", "X-GitHub-Api-Version", "2022-11-28");
     private static final Updater INSTANCE = new Updater();
@@ -171,7 +171,9 @@ public class Updater implements UpdateTransfer.Callback, UpdateListener {
             return readGithubReleaseUpdate(channel, release);
         } catch (Exception e) {
             e.printStackTrace();
-            return Update.empty(channel);
+            Update update = Update.empty(channel);
+            update.error = e.getMessage();
+            return update;
         }
     }
 
@@ -187,6 +189,9 @@ public class Updater implements UpdateTransfer.Callback, UpdateListener {
             }
         } catch (Exception e) {
             e.printStackTrace();
+            Update update = Update.empty(channel);
+            update.error = e.getMessage();
+            return update;
         }
         return Update.empty(channel);
     }
