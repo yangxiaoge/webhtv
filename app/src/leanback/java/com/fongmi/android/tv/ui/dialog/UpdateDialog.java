@@ -33,6 +33,12 @@ public class UpdateDialog extends BaseAlertDialog {
     private boolean stableExpanded = true;
     private boolean betaExpanded;
     private boolean downloading;
+    private boolean hasPendingProgress;
+    private int pendingProgress;
+    private long pendingBytes;
+    private long pendingTotal;
+    private long pendingSpeed;
+    private long pendingElapsed;
 
     public static UpdateDialog create() {
         return new UpdateDialog();
@@ -79,6 +85,10 @@ public class UpdateDialog extends BaseAlertDialog {
     protected void initView() {
         binding.progress.setMax(100);
         render();
+        if (hasPendingProgress) {
+            hasPendingProgress = false;
+            setProgress(pendingProgress, pendingBytes, pendingTotal, pendingSpeed, pendingElapsed);
+        }
     }
 
     @Override
@@ -311,7 +321,19 @@ public class UpdateDialog extends BaseAlertDialog {
     }
 
     public boolean setProgress(int progress, long bytes, long total, long speed, long elapsed) {
-        if (!isProgressTarget()) return false;
+        if (!isProgressTarget()) {
+            // show() 异步创建视图期间先缓存进度，待 initView() 就绪后恢复显示
+            if (isRemoving() || isDetached()) return false;
+            downloading = true;
+            hasPendingProgress = true;
+            pendingProgress = progress;
+            pendingBytes = bytes;
+            pendingTotal = total;
+            pendingSpeed = speed;
+            pendingElapsed = elapsed;
+            return true;
+        }
+        hasPendingProgress = false;
         boolean requestFocus = !downloading;
         downloading = true;
         boolean indeterminate = progress < 0;

@@ -475,6 +475,11 @@ public class Updater implements UpdateTransfer.Callback, UpdateListener {
 
     private void restoreDialog(FragmentActivity activity) {
         if (!downloading || selected == null) return;
+        // 同一 Activity 且弹窗仍在显示时直接刷新进度，避免反复重建弹窗丢失状态
+        if (dialog != null && dialog.isAdded() && !dialog.isRemoving() && dialog.getActivity() == activity) {
+            setDialogProgress(lastProgress, lastBytes, lastTotal, lastSpeed, lastElapsed);
+            return;
+        }
         show(activity);
         setDialogProgress(lastProgress, lastBytes, lastTotal, lastSpeed, lastElapsed);
     }
