@@ -11,6 +11,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.StringReader;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -137,7 +138,7 @@ public class M3u8Downloader implements VideoDownloader {
 
             File indexFile = new File(taskDir, "index.m3u8");
             try (FileOutputStream out = new FileOutputStream(indexFile)) {
-                out.write(playlist.localContent.getBytes());
+                out.write(playlist.localContent.getBytes(StandardCharsets.UTF_8));
             }
             long bytes = downloadedBytes.get();
             callback.onProgress(100, bytes, bytes, 0);
@@ -184,6 +185,7 @@ public class M3u8Downloader implements VideoDownloader {
         StringBuilder local = new StringBuilder();
         long mediaSequence = 0;
         int index = 0;
+        int mapIndex = 0;
         String keyMethod = null;
         String keyUri = null;
         byte[] keyIv = null;
@@ -213,7 +215,7 @@ public class M3u8Downloader implements VideoDownloader {
                     Matcher uriMatcher = URI_PATTERN.matcher(trimmed);
                     if (uriMatcher.find()) {
                         String initUrl = resolveUrl(baseUrl, uriMatcher.group(1));
-                        String initName = "init.mp4";
+                        String initName = "init_" + (mapIndex++) + ".mp4";
                         segments.add(new Segment(initUrl, initName, null, null, null));
                         local.append(trimmed.replace(uriMatcher.group(1), initName)).append('\n');
                     }
@@ -269,7 +271,7 @@ public class M3u8Downloader implements VideoDownloader {
         if (lastError != null) throw lastError;
     }
 
-    private void reportProgress(int done, int total, Callback callback) {
+    private synchronized void reportProgress(int done, int total, Callback callback) {
         long now = System.currentTimeMillis();
         if (done < total && now - lastNotifyTime < PROGRESS_INTERVAL_MS) return;
         lastNotifyTime = now;
@@ -299,7 +301,7 @@ public class M3u8Downloader implements VideoDownloader {
     }
 
     private String fetchText(String url) throws IOException {
-        return new String(fetchBytes(url));
+        return new String(fetchBytes(url), StandardCharsets.UTF_8);
     }
 
     private byte[] fetchBytes(String url) throws IOException {

@@ -261,6 +261,42 @@ public class Download implements Diffable<Download> {
             "(?:2160[pP]|1080[pP]|720[pP]|4[kK])",
             java.util.regex.Pattern.CASE_INSENSITIVE);
 
+    /**
+     * 用于二级剧集列表自然排序，确保第2集排在第10集前面
+     */
+    public static int compareEpisodeNatural(Download a, Download b) {
+        String la = a == null ? "" : a.getDisplayEpisodeLabel();
+        String lb = b == null ? "" : b.getDisplayEpisodeLabel();
+        int na = extractEpisodeNumber(la);
+        int nb = extractEpisodeNumber(lb);
+        if (na >= 0 && nb >= 0 && na != nb) return Integer.compare(na, nb);
+        return la.compareToIgnoreCase(lb);
+    }
+
+    private static int extractEpisodeNumber(String label) {
+        if (TextUtils.isEmpty(label)) return -1;
+        java.util.regex.Matcher sxe = SEASON_EP_NUMBER_PATTERN.matcher(label);
+        if (sxe.find()) {
+            try {
+                return Integer.parseInt(sxe.group(1));
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        java.util.regex.Matcher num = FIRST_NUMBER_PATTERN.matcher(label);
+        if (num.find()) {
+            try {
+                return Integer.parseInt(num.group());
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        return -1;
+    }
+
+    private static final java.util.regex.Pattern SEASON_EP_NUMBER_PATTERN = java.util.regex.Pattern.compile(
+            "(?:S\\d+E|EP|第\\s*)(\\d+)",
+            java.util.regex.Pattern.CASE_INSENSITIVE);
+    private static final java.util.regex.Pattern FIRST_NUMBER_PATTERN = java.util.regex.Pattern.compile("\\d+");
+
     private static int findSplitIndex(String name) {
         java.util.regex.Matcher m = SPLIT_MARKER_PATTERN.matcher(name);
         if (m.find() && m.start() > 0) return m.start();

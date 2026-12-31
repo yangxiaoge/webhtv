@@ -56,26 +56,30 @@ public class DownloadManager {
     }
 
     public boolean enqueue(String vodName, String vodPic, String url, Map<String, String> headers) {
-        return enqueue(vodName, vodPic, url, headers, false);
+        return enqueue(vodName, vodPic, url, headers, false, false);
     }
 
     public boolean enqueue(String vodName, String vodPic, String url, Map<String, String> headers, boolean allowDuplicate) {
+        return enqueue(vodName, vodPic, url, headers, allowDuplicate, false);
+    }
+
+    public boolean enqueue(String vodName, String vodPic, String url, Map<String, String> headers, boolean allowDuplicate, boolean silent) {
         if (TextUtils.isEmpty(url)) {
-            Notify.show(R.string.download_no_url);
+            if (!silent) Notify.show(R.string.download_no_url);
             return false;
         }
         if (isUnsupportedUrl(url)) {
-            Notify.show(R.string.download_local_unsupported);
+            if (!silent) Notify.show(R.string.download_local_unsupported);
             return false;
         }
         if (!hasEnoughSpace()) {
-            Notify.show(R.string.download_space_low);
+            if (!silent) Notify.show(R.string.download_space_low);
             return false;
         }
         String id = Download.createId(url);
         Download existing = Download.find(id);
         if (existing != null) {
-            Notify.show(R.string.download_exist);
+            if (!silent) Notify.show(R.string.download_exist);
             if (!existing.isCompleted() && !existing.isDownloading()) resume(existing.getId());
             return false;
         }
@@ -86,7 +90,7 @@ public class DownloadManager {
             if (status == Download.STATE_ERROR || status == Download.STATE_PAUSED || status == Download.STATE_PENDING) {
                 delete(sameName);
             } else if (!allowDuplicate) {
-                Notify.show(R.string.download_exist);
+                if (!silent) Notify.show(R.string.download_exist);
                 return false;
             }
         }
@@ -96,17 +100,14 @@ public class DownloadManager {
         item.save();
         tasks.put(id, item);
         DownloadEvent.post(item);
-        Notify.show(R.string.download_add);
+        if (!silent) Notify.show(R.string.download_add);
         schedule();
         return true;
     }
 
     public Download findByName(String vodName) {
         if (TextUtils.isEmpty(vodName)) return null;
-        for (Download item : Download.get()) {
-            if (vodName.equals(item.getVodName())) return item;
-        }
-        return null;
+        return DownloadDatabase.get().getDownloadDao().findByName(vodName);
     }
 
     public void pause(String id) {
@@ -210,7 +211,7 @@ public class DownloadManager {
         tasks.put(id, item);
         active.put(id, downloader);
         DownloadEvent.post(item);
-        DownloadService.start(item.getVodName(), item.getProgress());
+        DownloadService.start(buildNotifyTitle(item.getVodName()), calcNotifyProgress(item.getProgress()));
 
         downloader.start(new VideoDownloader.Callback() {
             @Override
@@ -223,7 +224,7 @@ public class DownloadManager {
                 item.setSpeed(speed);
                 DownloadDatabase.get().getDownloadDao().updateProgress(id, Download.STATE_DOWNLOADING, progress, downloadedSize, item.getTotalSize());
                 DownloadEvent.post(item);
-                DownloadService.update(item.getVodName(), progress);
+                DownloadService.update(buildNotifyTitle(item.getVodName()), calcNotifyProgress(progress));
             }
 
             @Override
@@ -252,7 +253,8 @@ public class DownloadManager {
                 }
                 item.save();
                 DownloadEvent.post(item);
-                DownloadService.complete(item.getVodName());
+                // 仍有其他任务活跃时不覆盖常驻进度通知
+                if (active.isEmpty()) DownloadService.complete(item.getVodName());
                 schedule();
             }
 
@@ -264,10 +266,26 @@ public class DownloadManager {
                 item.setError(message == null ? "" : message);
                 item.save();
                 DownloadEvent.post(item);
-                DownloadService.error(item.getVodName());
+                if (active.isEmpty()) DownloadService.error(item.getVodName());
                 schedule();
             }
         });
+    }
+
+    private String buildNotifyTitle(String fallback) {
+        int count = active.size();
+        return count > 1 ? "正在下载 " + count + " 个任务" : fallback;
+    }
+
+    private int calcNotifyProgress(int fallback) {
+        int count = active.size();
+        if (count <= 1) return fallback;
+        int sum = 0;
+        for (String key : active.keySet()) {
+            Download task = tasks.get(key);
+            if (task != null) sum += task.getProgress();
+        }
+        return sum / count;
     }
 
     private Download getTask(String id) {

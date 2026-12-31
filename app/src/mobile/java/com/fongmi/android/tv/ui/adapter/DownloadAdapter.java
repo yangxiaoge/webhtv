@@ -235,8 +235,13 @@ public class DownloadAdapter extends RecyclerView.Adapter<DownloadAdapter.ViewHo
     }
 
     private String formatMeta(Context context, Download item) {
-        if (item.isDownloading() && item.getSpeed() > 0) {
-            return Formatter.formatFileSize(context, item.getSpeed()) + "/s";
+        if (item.isDownloading()) {
+            String speed = item.getSpeed() > 0 ? Formatter.formatFileSize(context, item.getSpeed()) + "/s" : "";
+            String size = item.getTotalSize() > 0
+                    ? Formatter.formatFileSize(context, item.getDownloadedSize()) + "/" + Formatter.formatFileSize(context, item.getTotalSize())
+                    : formatBytes(context, item.getDownloadedSize());
+            if (!size.isEmpty() && !speed.isEmpty()) return size + " · " + speed;
+            return !speed.isEmpty() ? speed : size;
         }
         long bytes = item.getTotalSize() > 0 ? item.getTotalSize() : item.getDownloadedSize();
         return formatBytes(context, bytes);

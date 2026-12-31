@@ -1703,11 +1703,12 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
         Notify.show(getString(R.string.download_batch_resolving, targets.size()));
         new Thread(() -> {
             java.util.concurrent.atomic.AtomicInteger added = new java.util.concurrent.atomic.AtomicInteger();
+            java.util.concurrent.atomic.AtomicInteger failed = new java.util.concurrent.atomic.AtomicInteger();
             for (Episode episode : targets) {
                 String name = TextUtils.isEmpty(episode.getName()) ? vodName : (TextUtils.isEmpty(vodName) ? episode.getName() : vodName + " " + episode.getName());
                 if (episode.isSelected() && !TextUtils.isEmpty(currentUrl)) {
                     App.post(() -> {
-                        if (com.fongmi.android.tv.download.DownloadManager.get().enqueue(name, vodPic, currentUrl, currentHeaders)) {
+                        if (com.fongmi.android.tv.download.DownloadManager.get().enqueue(name, vodPic, currentUrl, currentHeaders, false, true)) {
                             added.incrementAndGet();
                         }
                     });
@@ -1719,17 +1720,29 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
                     java.util.Map<String, String> headers = res.getHeader();
                     if (!TextUtils.isEmpty(realUrl)) {
                         App.post(() -> {
-                            if (com.fongmi.android.tv.download.DownloadManager.get().enqueue(name, vodPic, realUrl, headers)) {
+                            if (com.fongmi.android.tv.download.DownloadManager.get().enqueue(name, vodPic, realUrl, headers, false, true)) {
                                 added.incrementAndGet();
                             }
                         });
+                    } else {
+                        failed.incrementAndGet();
                     }
                 } catch (Exception ignored) {
+                    failed.incrementAndGet();
                 }
             }
             App.post(() -> {
                 int count = added.get();
-                if (count > 0) Notify.show(getString(R.string.download_batch_added, count));
+                int failCount = failed.get();
+                if (count > 0 && failCount > 0) {
+                    Notify.show("已加入 " + count + " 个任务，" + failCount + " 集解析失败");
+                } else if (count > 0) {
+                    Notify.show(getString(R.string.download_batch_added, count));
+                } else if (failCount > 0) {
+                    Notify.show("解析失败，共 " + failCount + " 集未加入下载");
+                } else {
+                    Notify.show(R.string.download_exist);
+                }
             });
         }, "batch-dl-resolve").start();
     }

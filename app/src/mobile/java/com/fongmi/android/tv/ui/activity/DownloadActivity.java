@@ -28,7 +28,6 @@ import org.greenrobot.eventbus.ThreadMode;
 
 import java.io.File;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -39,11 +38,19 @@ import java.util.Map;
 public class DownloadActivity extends BaseActivity implements DownloadAdapter.OnClickListener {
 
     private static final String EXTRA_SERIES = "series_name";
+    private static final long PROGRESS_REFRESH_INTERVAL_MS = 600L;
 
     private ActivityDownloadBinding mBinding;
     private DownloadAdapter mAdapter;
     private final Map<String, Download> mSpeedCache = new LinkedHashMap<>();
+    private final Map<String, Integer> mStatusCache = new LinkedHashMap<>();
     private String mSeriesName;
+    private long mLastRefreshTime;
+    private boolean mRefreshScheduled;
+    private final Runnable mDelayedRefresh = () -> {
+        mRefreshScheduled = false;
+        refreshList();
+    };
 
     public static void start(Activity activity) {
         activity.startActivity(new Intent(activity, DownloadActivity.class));
@@ -81,6 +88,12 @@ public class DownloadActivity extends BaseActivity implements DownloadAdapter.On
         refreshList();
     }
 
+    @Override
+    protected void onDestroy() {
+        mBinding.recycler.removeCallbacks(mDelayedRefresh);
+        super.onDestroy();
+    }
+
     private void setRecyclerView() {
         mBinding.recycler.setLayoutManager(new LinearLayoutManager(this));
         mBinding.recycler.setItemAnimator(null);
@@ -89,9 +102,12 @@ public class DownloadActivity extends BaseActivity implements DownloadAdapter.On
     }
 
     private void refreshList() {
+        mLastRefreshTime = android.os.SystemClock.elapsedRealtime();
         DownloadManager.get();
         List<Download> all = Download.get();
+        mStatusCache.clear();
         for (Download item : all) {
+            mStatusCache.put(item.getId(), item.getStatus());
             Download cached = mSpeedCache.get(item.getId());
             if (cached != null && item.isDownloading()) item.setSpeed(cached.getSpeed());
         }
@@ -102,7 +118,7 @@ public class DownloadActivity extends BaseActivity implements DownloadAdapter.On
             for (Download item : all) {
                 if (mSeriesName.equals(item.getSeriesName())) episodes.add(item);
             }
-            episodes.sort(Comparator.comparing(Download::getEpisodeLabel));
+            episodes.sort(Download::compareEpisodeNatural);
             for (Download episode : episodes) entries.add(DownloadAdapter.Entry.ofItem(episode));
         } else {
             Map<String, List<Download>> grouped = new LinkedHashMap<>();
@@ -160,11 +176,33 @@ public class DownloadActivity extends BaseActivity implements DownloadAdapter.On
     @Subscribe(threadMode = ThreadMode.MAIN)
     public void onDownloadEvent(DownloadEvent event) {
         Download item = event.getItem();
+        boolean statusChanged = event.isRemoved();
         if (item != null) {
-            if (event.isRemoved()) mSpeedCache.remove(item.getId());
-            else mSpeedCache.put(item.getId(), item);
+            if (event.isRemoved()) {
+                mSpeedCache.remove(item.getId());
+                mStatusCache.remove(item.getId());
+            } else {
+                Integer prev = mStatusCache.get(item.getId());
+                if (prev == null || prev != item.getStatus()) statusChanged = true;
+                mSpeedCache.put(item.getId(), item);
+            }
         }
-        refreshList();
+        // 状态变化立即刷新，高频进度事件按 600ms 合并避免列表闪烁掉帧
+        if (statusChanged) {
+            mBinding.recycler.removeCallbacks(mDelayedRefresh);
+            mRefreshScheduled = false;
+            refreshList();
+            return;
+        }
+        long elapsed = android.os.SystemClock.elapsedRealtime() - mLastRefreshTime;
+        if (elapsed >= PROGRESS_REFRESH_INTERVAL_MS) {
+            mBinding.recycler.removeCallbacks(mDelayedRefresh);
+            mRefreshScheduled = false;
+            refreshList();
+        } else if (!mRefreshScheduled) {
+            mRefreshScheduled = true;
+            mBinding.recycler.postDelayed(mDelayedRefresh, PROGRESS_REFRESH_INTERVAL_MS - elapsed);
+        }
     }
 
     @Override
@@ -187,9 +225,12 @@ public class DownloadActivity extends BaseActivity implements DownloadAdapter.On
 
     @Override
     public void onItemDelete(Download item) {
+        String series = item.getSeriesName();
+        String ep = item.getDisplayEpisodeLabel();
+        String displayName = !TextUtils.isEmpty(mSeriesName) ? ep : (series.equals(ep) ? series : series + " " + ep);
         new MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.download_action_delete)
-                .setMessage(getString(R.string.download_dialog_delete_msg, item.getVodName()))
+                .setMessage(getString(R.string.download_dialog_delete_msg, displayName))
                 .setNegativeButton(R.string.dialog_negative, null)
                 .setPositiveButton(R.string.dialog_positive, (dialog, which) -> DownloadManager.get().delete(item))
                 .show();

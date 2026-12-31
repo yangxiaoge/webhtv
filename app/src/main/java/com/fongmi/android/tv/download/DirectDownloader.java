@@ -117,13 +117,22 @@ public class DirectDownloader implements VideoDownloader {
                 }
                 try (Response response = current.execute()) {
                     if (response.code() == 416 && existing > 0) {
-                        if (partFile.renameTo(target)) {
-                            callback.onSuccess(target);
+                        File output = resolveOutputFile(response);
+                        if (output.exists()) output.delete();
+                        if (partFile.renameTo(output)) {
+                            long len = output.length();
+                            callback.onProgress(100, len, len, 0);
+                            callback.onSuccess(output);
                             return;
                         }
                     }
                     if (!response.isSuccessful()) {
-                        throw new IOException("HTTP " + response.code());
+                        int code = response.code();
+                        if (code == 403 || code == 404 || code == 410) {
+                            callback.onError("链接已失效（HTTP " + code + "）");
+                            return;
+                        }
+                        throw new IOException("HTTP " + code);
                     }
                     boolean append = existing > 0 && response.code() == 206;
                     if (!append) existing = 0;

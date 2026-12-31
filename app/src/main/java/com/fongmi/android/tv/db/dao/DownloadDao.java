@@ -19,6 +19,9 @@ public abstract class DownloadDao extends BaseDao<Download> {
     @Query("SELECT * FROM Download WHERE id = :id LIMIT 1")
     public abstract Download find(String id);
 
+    @Query("SELECT * FROM Download WHERE vodName = :vodName LIMIT 1")
+    public abstract Download findByName(String vodName);
+
     @Query("UPDATE Download SET status = :status, error = :error WHERE id = :id")
     public abstract void updateStatus(String id, int status, String error);
 

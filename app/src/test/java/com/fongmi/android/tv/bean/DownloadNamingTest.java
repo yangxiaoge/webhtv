@@ -48,4 +48,13 @@ public class DownloadNamingTest {
         assertEquals("流浪地球2", d.getSeriesName());
         assertEquals("HD国语", d.getDisplayEpisodeLabel());
     }
+
+    @Test
+    public void sortsEpisodesNaturally() {
+        Download e10 = of("美顺与长生 第10集");
+        Download e2 = of("美顺与长生 第2集");
+        Download e1 = of("美顺与长生 第1集");
+        assertEquals(true, Download.compareEpisodeNatural(e2, e10) < 0);
+        assertEquals(true, Download.compareEpisodeNatural(e1, e2) < 0);
+    }
 }
