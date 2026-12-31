@@ -390,9 +390,18 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
     }
 
     public static void file(FragmentActivity activity, String path, String title) {
+        file(activity, path, title, null);
+    }
+
+    public static void file(FragmentActivity activity, String path, String title, String episode) {
         if (TextUtils.isEmpty(path)) return;
         String name = TextUtils.isEmpty(title) ? new File(path).getName() : title;
-        start(activity, SiteApi.PUSH, "file://" + path, name);
+        Intent intent = new Intent(activity, VideoActivity.class);
+        intent.putExtra("key", SiteApi.PUSH);
+        intent.putExtra("id", "file://" + path);
+        intent.putExtra("name", name);
+        if (!TextUtils.isEmpty(episode)) intent.putExtra("episode", episode);
+        activity.startActivity(intent);
     }
 
     public static void cast(Activity activity, History history) {
@@ -1313,8 +1322,15 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
             return;
         }
         item.checkPic(getPic());
-        if (SiteApi.PUSH.equals(getKey()) && !TextUtils.isEmpty(getName())) item.setName(getName());
-        else item.checkName(getName());
+        if (SiteApi.PUSH.equals(getKey())) {
+            if (!TextUtils.isEmpty(getName())) item.setName(getName());
+            String episodeName = getIntent().getStringExtra("episode");
+            if (!TextUtils.isEmpty(episodeName) && !item.getFlags().isEmpty() && !item.getFlags().get(0).getEpisodes().isEmpty()) {
+                item.getFlags().get(0).getEpisodes().get(0).setName(episodeName);
+            }
+        } else {
+            item.checkName(getName());
+        }
         item.checkContent(getContent());
         mBinding.name.setText(item.getName());
         mFlagAdapter.addAll(item.getFlags());

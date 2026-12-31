@@ -174,7 +174,9 @@ public class DownloadActivity extends BaseActivity implements DownloadAdapter.On
                 Notify.show(R.string.download_file_missing);
                 return;
             }
-            VideoActivity.file(this, path, item.getVodName());
+            String series = item.getSeriesName();
+            String episode = item.getEpisodeLabel();
+            VideoActivity.file(this, path, series, series.equals(episode) ? null : episode);
         } else if (item.isDownloading() || item.getStatus() == Download.STATE_PENDING) {
             DownloadManager.get().pause(item.getId());
         } else {
