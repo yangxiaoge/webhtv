@@ -6,6 +6,7 @@ public final class KernelPerformanceSetting {
 
     private static final String KEY_MIGRATED = "perf_kernel_shared_migrated";
     private static final String KEY_PAUSE_PRELOAD_MIGRATED = "perf_pause_preload_policy_v2_migrated";
+    private static final String KEY_AUDIO_PASSTHROUGH_DEFAULT_OFF_MIGRATED = "perf_audio_passthrough_default_off_v1_migrated";
 
     private KernelPerformanceSetting() {
     }
@@ -117,11 +118,13 @@ public final class KernelPerformanceSetting {
 
     public static boolean isAudioPassThrough(int kernel) {
         ensureMigrated();
+        ensureAudioPassThroughDefaultOffMigrated();
         return Prefers.getBoolean(key(kernel, "audio_pass_through"), false);
     }
 
     public static void putAudioPassThrough(int kernel, boolean value) {
         ensureMigrated();
+        ensureAudioPassThroughDefaultOffMigrated();
         Prefers.put(key(kernel, "audio_pass_through"), value);
     }
 
@@ -279,7 +282,16 @@ public final class KernelPerformanceSetting {
     }
 
     static boolean audioPassthroughForPreset(int kernel) {
-        return PlayerSetting.sanitizePlayer(kernel) != PlayerSetting.IJK;
+        return false;
+    }
+
+    private static synchronized void ensureAudioPassThroughDefaultOffMigrated() {
+        if (Prefers.getBoolean(KEY_AUDIO_PASSTHROUGH_DEFAULT_OFF_MIGRATED)) return;
+        // 覆盖安装时一次性关闭旧版预设写入的音频直通，避免部分机型 ExoPlayer 播放卡顿
+        for (int kernel : new int[]{PlayerSetting.EXO, PlayerSetting.MPV, PlayerSetting.IJK}) {
+            Prefers.put(key(kernel, "audio_pass_through"), false);
+        }
+        Prefers.put(KEY_AUDIO_PASSTHROUGH_DEFAULT_OFF_MIGRATED, true);
     }
 
     private static synchronized void ensureMigrated() {

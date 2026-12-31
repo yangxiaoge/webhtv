@@ -65,14 +65,14 @@ public class DownloadDialog extends BaseBottomSheetDialog {
         binding.recycler.setLayoutManager(new GridLayoutManager(requireContext(), span));
         binding.recycler.addItemDecoration(new SpaceItemDecoration(span, 8));
         binding.recycler.setAdapter(adapter = new SelectAdapter());
+        int rows = (episodes.size() + span - 1) / span;
+        int rowHeightPx = (int) (48 * getResources().getDisplayMetrics().density);
         int maxHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.5f);
-        binding.recycler.post(() -> {
-            if (isAdded() && binding.recycler.getHeight() > maxHeight) {
-                ViewGroup.LayoutParams lp = binding.recycler.getLayoutParams();
-                lp.height = maxHeight;
-                binding.recycler.setLayoutParams(lp);
-            }
-        });
+        if (rows * rowHeightPx > maxHeight) {
+            ViewGroup.LayoutParams lp = binding.recycler.getLayoutParams();
+            lp.height = maxHeight;
+            binding.recycler.setLayoutParams(lp);
+        }
         updateFooter();
     }
 

@@ -739,17 +739,7 @@ public class PlaybackPerformanceSetting {
 
     private static synchronized void migrateAudioPassthroughDefault() {
         if (Prefers.getBoolean(KEY_AUDIO_PASSTHROUGH_DEFAULT_MIGRATED)) return;
-        boolean legacyExplicitOff = Prefers.getPrefers().contains("audio_pass_through")
-                && !Prefers.getBoolean("audio_pass_through", true);
-        for (int kernel : new int[]{PlayerSetting.EXO, PlayerSetting.MPV}) {
-            int profile = rawProfile(kernel);
-            boolean overridden = isOverridden(
-                    kernel, PlaybackPerformanceCatalog.AUDIO_PASSTHROUGH);
-            if (shouldMigrateAudioPassthroughDefault(
-                    profile, overridden, legacyExplicitOff)) {
-                KernelPerformanceSetting.putAudioPassThrough(kernel, true);
-            }
-        }
+        // 默认已改为关闭音频直通，不再把旧安装迁移为开启
         Prefers.put(KEY_AUDIO_PASSTHROUGH_DEFAULT_MIGRATED, true);
     }
 

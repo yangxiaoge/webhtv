@@ -8,10 +8,10 @@ import static org.junit.Assert.assertTrue;
 public class AudioPassthroughPresetPolicyTest {
 
     @Test
-    public void exoAndMpvPresetsEnableCapabilityNegotiatedPassthrough() {
-        assertTrue(KernelPerformanceSetting.audioPassthroughForPreset(
+    public void allPresetsDisableAudioPassthroughByDefault() {
+        assertFalse(KernelPerformanceSetting.audioPassthroughForPreset(
                 PlayerSetting.EXO));
-        assertTrue(KernelPerformanceSetting.audioPassthroughForPreset(
+        assertFalse(KernelPerformanceSetting.audioPassthroughForPreset(
                 PlayerSetting.MPV));
         assertFalse(KernelPerformanceSetting.audioPassthroughForPreset(
                 PlayerSetting.IJK));
