@@ -492,11 +492,22 @@ public class Setting {
     }
 
     public static boolean isWebHomeExtension() {
-        return Prefers.getBoolean("web_home_extension", true);
+        return Prefers.getBoolean("web_home_extension", false);
     }
 
     public static void putWebHomeExtension(boolean extension) {
         Prefers.put("web_home_extension", extension);
+    }
+
+    /**
+     * 设置页“增强功能”入口默认隐藏，长按“关于”切换显隐
+     */
+    public static boolean isEnhanceVisible() {
+        return Prefers.getBoolean("dev_enhance_visible", false);
+    }
+
+    public static void putEnhanceVisible(boolean visible) {
+        Prefers.put("dev_enhance_visible", visible);
     }
 
     public static boolean isWebHomeFullscreen() {

@@ -88,6 +88,7 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
         mBinding.liveUrl.setText(LiveConfig.getDesc());
         setWallText();
         mBinding.versionText.setText(AppVersion.fullName());
+        mBinding.enhance.setVisibility(Setting.isEnhanceVisible() ? View.VISIBLE : View.GONE);
         setOtherText();
         setCacheText();
     }
@@ -120,6 +121,7 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
         mBinding.danmaku.setOnClickListener(this::onDanmaku);
         mBinding.restore.setOnClickListener(this::onRestore);
         mBinding.version.setOnClickListener(this::onVersion);
+        mBinding.version.setOnLongClickListener(this::onVersionLongClick);
         mBinding.vod.setOnLongClickListener(this::onVodEdit);
         mBinding.vodHome.setOnClickListener(this::onVodHome);
         mBinding.live.setOnLongClickListener(this::onLiveEdit);
@@ -252,6 +254,14 @@ public class SettingFragment extends BaseFragment implements ConfigListener, Sit
 
     private void onVersion(View view) {
         AboutDialog.show(requireActivity(), () -> Updater.create().force().start(requireActivity()));
+    }
+
+    private boolean onVersionLongClick(View view) {
+        boolean visible = !Setting.isEnhanceVisible();
+        Setting.putEnhanceVisible(visible);
+        mBinding.enhance.setVisibility(visible ? View.VISIBLE : View.GONE);
+        Notify.show(visible ? R.string.setting_enhance : R.string.setting_off);
+        return true;
     }
 
     private void setWallDefault(View view) {
