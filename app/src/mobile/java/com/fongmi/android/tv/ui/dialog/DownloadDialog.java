@@ -65,6 +65,14 @@ public class DownloadDialog extends BaseBottomSheetDialog {
         binding.recycler.setLayoutManager(new GridLayoutManager(requireContext(), span));
         binding.recycler.addItemDecoration(new SpaceItemDecoration(span, 8));
         binding.recycler.setAdapter(adapter = new SelectAdapter());
+        int maxHeight = (int) (getResources().getDisplayMetrics().heightPixels * 0.5f);
+        binding.recycler.post(() -> {
+            if (isAdded() && binding.recycler.getHeight() > maxHeight) {
+                ViewGroup.LayoutParams lp = binding.recycler.getLayoutParams();
+                lp.height = maxHeight;
+                binding.recycler.setLayoutParams(lp);
+            }
+        });
         updateFooter();
     }
 
@@ -79,7 +87,7 @@ public class DownloadDialog extends BaseBottomSheetDialog {
     }
 
     private int calcSpanCount() {
-        int avg = (int) Math.ceil(episodes.stream().mapToInt(e -> e.getName().length()).average().orElse(0));
+        int avg = (int) Math.ceil(episodes.stream().mapToInt(e -> e.getDisplayName().length()).average().orElse(0));
         if (avg >= 12) return 1;
         if (avg >= 8) return 2;
         if (avg >= 4) return 3;
@@ -130,7 +138,8 @@ public class DownloadDialog extends BaseBottomSheetDialog {
         public void onBindViewHolder(@NonNull ViewHolder holder, int position) {
             Episode item = episodes.get(position);
             boolean checked = selectedPositions.contains(position);
-            holder.binding.text.setText(TextUtils.isEmpty(item.getName()) ? String.valueOf(position + 1) : item.getName());
+            String label = item.getDisplayName();
+            holder.binding.text.setText(TextUtils.isEmpty(label) ? String.valueOf(position + 1) : label);
             holder.binding.text.setSelected(checked);
             holder.binding.text.setActivated(checked);
             holder.binding.text.setOnClickListener(v -> {

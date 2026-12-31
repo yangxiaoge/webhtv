@@ -56,6 +56,10 @@ public class DownloadManager {
     }
 
     public boolean enqueue(String vodName, String vodPic, String url, Map<String, String> headers) {
+        return enqueue(vodName, vodPic, url, headers, false);
+    }
+
+    public boolean enqueue(String vodName, String vodPic, String url, Map<String, String> headers, boolean allowDuplicate) {
         if (TextUtils.isEmpty(url)) {
             Notify.show(R.string.download_no_url);
             return false;
@@ -75,8 +79,19 @@ public class DownloadManager {
             if (!existing.isCompleted() && !existing.isDownloading()) resume(existing.getId());
             return false;
         }
+        String safeName = TextUtils.isEmpty(vodName) ? url : vodName;
+        Download sameName = findByName(safeName);
+        if (sameName != null) {
+            int status = sameName.getStatus();
+            if (status == Download.STATE_ERROR || status == Download.STATE_PAUSED || status == Download.STATE_PENDING) {
+                delete(sameName);
+            } else if (!allowDuplicate) {
+                Notify.show(R.string.download_exist);
+                return false;
+            }
+        }
         String headerJson = headers == null || headers.isEmpty() ? "" : App.gson().toJson(headers);
-        Download item = new Download(id, vodPic, TextUtils.isEmpty(vodName) ? url : vodName, url, headerJson);
+        Download item = new Download(id, vodPic, safeName, url, headerJson);
         item.setMimeType(isM3u8Url(url) ? "application/x-mpegurl" : "video/mp4");
         item.save();
         tasks.put(id, item);
@@ -84,6 +99,14 @@ public class DownloadManager {
         Notify.show(R.string.download_add);
         schedule();
         return true;
+    }
+
+    public Download findByName(String vodName) {
+        if (TextUtils.isEmpty(vodName)) return null;
+        for (Download item : Download.get()) {
+            if (vodName.equals(item.getVodName())) return item;
+        }
+        return null;
     }
 
     public void pause(String id) {
