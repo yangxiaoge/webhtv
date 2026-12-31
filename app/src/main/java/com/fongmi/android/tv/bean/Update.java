@@ -41,7 +41,8 @@ public class Update {
 
     public boolean hasUpdate() {
         if (!hasManifest()) return false;
-        return code != BuildConfig.VERSION_CODE || !AppVersion.isCurrent(name);
+        if (code != BuildConfig.VERSION_CODE) return code > BuildConfig.VERSION_CODE;
+        return AppVersion.isNewer(name);
     }
 
     public String getText() {

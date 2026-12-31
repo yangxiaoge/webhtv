@@ -100,7 +100,6 @@ public class Updater implements UpdateTransfer.Callback, UpdateListener {
     public Updater force() {
         force = true;
         Notify.show(R.string.update_check);
-        Setting.putUpdate(true);
         return this;
     }
 
@@ -112,7 +111,7 @@ public class Updater implements UpdateTransfer.Callback, UpdateListener {
             restoreDialog(activity);
             return;
         }
-        if (!Setting.getUpdate()) return;
+        if (!forceCheck && !Setting.getUpdate()) return;
         Task.execute(() -> doInBackground(activity, forceCheck));
     }
 

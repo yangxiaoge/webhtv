@@ -17,6 +17,24 @@ public final class AppVersion {
         return stripPrefix(name).equals(stripPrefix(fullName()));
     }
 
+    /**
+     * 同 versionCode 下按末尾 12 位构建时间戳判断远端是否更新
+     */
+    public static boolean isNewer(String remoteName) {
+        String remote = extractBuildTime(remoteName);
+        String local = extractBuildTime(fullName());
+        if (!remote.isEmpty() && !local.isEmpty()) return remote.compareTo(local) > 0;
+        return !isCurrent(remoteName);
+    }
+
+    private static String extractBuildTime(String value) {
+        String text = stripPrefix(value);
+        int idx = text.lastIndexOf('-');
+        if (idx < 0 || idx >= text.length() - 1) return "";
+        String suffix = text.substring(idx + 1);
+        return suffix.matches("\\d{12}") ? suffix : "";
+    }
+
     public static String stripPrefix(String value) {
         if (value == null) return "";
         value = value.trim();
