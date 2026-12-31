@@ -10,9 +10,7 @@ import static org.junit.Assert.assertEquals;
 public class DownloadNamingTest {
 
     private Download of(String vodName) {
-        Download d = new Download();
-        d.setVodName(vodName);
-        return d;
+        return new Download("id", "", vodName, "https://example.com/a.mp4", "");
     }
 
     @Test
