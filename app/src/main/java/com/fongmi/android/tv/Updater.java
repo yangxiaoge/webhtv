@@ -124,9 +124,8 @@ public class Updater implements UpdateTransfer.Callback, UpdateListener {
     private void doInBackground(FragmentActivity activity, boolean forceCheck) {
         long deadline = SystemClock.elapsedRealtime() + UPDATE_CHECK_TIMEOUT_MS;
         Future<Update> stableFuture = Task.executor().submit(() -> getUpdate(Update.CHANNEL_STABLE));
-        Future<Update> betaFuture = Task.executor().submit(() -> getUpdate(Update.CHANNEL_BETA));
         stable = awaitUpdate(stableFuture, Update.CHANNEL_STABLE, deadline);
-        beta = awaitUpdate(betaFuture, Update.CHANNEL_BETA, deadline);
+        beta = Update.empty(Update.CHANNEL_BETA);
         if (!stable.hasUpdate() && !beta.hasUpdate()) {
             if (forceCheck && (stable.hasManifest() || beta.hasManifest())) {
                 selected = getPreferredUpdate();
@@ -166,15 +165,8 @@ public class Updater implements UpdateTransfer.Callback, UpdateListener {
     }
 
     private Update getGithubStableUpdate(String channel) {
-        try {
-            JSONObject release = new JSONObject(UpdateHttp.string(Github.getLatestReleaseApi(), GITHUB_API_HEADERS, GITHUB_REQUEST_TIMEOUT_MS));
-            return readGithubReleaseUpdate(channel, release);
-        } catch (Exception e) {
-            e.printStackTrace();
-            Update update = Update.empty(channel);
-            update.error = e.getMessage();
-            return update;
-        }
+        String manifestUrl = Github.getGithubLatestAsset(getManifestName(channel));
+        return readUpdate(channel, manifestUrl, Map.of(), "");
     }
 
     private Update getGithubBetaUpdate(String channel) {
