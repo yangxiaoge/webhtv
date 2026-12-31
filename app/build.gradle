@@ -35,7 +35,7 @@ android {
     ndkVersion "29.0.14206865"
 
     defaultConfig {
-        applicationId providers.gradleProperty('appId').getOrElse('com.fongmi.android.tv')
+        applicationId providers.gradleProperty('appId').getOrElse('name.yxg.webhtv')
         minSdk libs.versions.minSdk.get().toInteger()
         targetSdk libs.versions.targetSdk.get().toInteger()
         versionCode 561
