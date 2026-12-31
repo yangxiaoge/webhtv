@@ -168,8 +168,11 @@ public class DownloadAdapter extends RecyclerView.Adapter<DownloadAdapter.ViewHo
             binding.size.setText(formatBytes(context, group.totalBytes()));
         }
 
+        binding.action.setVisibility(View.VISIBLE);
         binding.action.setImageResource(R.drawable.ic_action_more);
         binding.action.setOnClickListener(v -> mListener.onGroupClick(group));
+        binding.delete.setVisibility(View.VISIBLE);
+        binding.delete.setOnClickListener(v -> mListener.onGroupDelete(group));
         binding.getRoot().setOnClickListener(v -> mListener.onGroupClick(group));
         binding.getRoot().setOnLongClickListener(v -> {
             mListener.onGroupDelete(group);
@@ -186,15 +189,18 @@ public class DownloadAdapter extends RecyclerView.Adapter<DownloadAdapter.ViewHo
         ImgUtil.load(item.getVodName(), item.getVodPic(), binding.image);
 
         if (item.isCompleted()) {
-            binding.action.setImageResource(R.drawable.ic_action_delete);
-            binding.action.setOnClickListener(v -> mListener.onItemDelete(item));
+            binding.action.setVisibility(View.GONE);
         } else if (item.isDownloading()) {
+            binding.action.setVisibility(View.VISIBLE);
             binding.action.setImageResource(androidx.media3.ui.R.drawable.exo_icon_pause);
             binding.action.setOnClickListener(v -> mListener.onItemClick(item));
         } else {
+            binding.action.setVisibility(View.VISIBLE);
             binding.action.setImageResource(androidx.media3.ui.R.drawable.exo_icon_play);
             binding.action.setOnClickListener(v -> mListener.onItemClick(item));
         }
+        binding.delete.setVisibility(View.VISIBLE);
+        binding.delete.setOnClickListener(v -> mListener.onItemDelete(item));
 
         binding.getRoot().setOnClickListener(v -> mListener.onItemClick(item));
         binding.getRoot().setOnLongClickListener(v -> {
