@@ -1,6 +1,7 @@
 package com.fongmi.android.tv.download;
 
 import android.text.TextUtils;
+import android.webkit.MimeTypeMap;
 
 import com.fongmi.android.tv.App;
 import com.fongmi.android.tv.bean.Download;
@@ -12,7 +13,10 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.lang.reflect.Type;
+import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import okhttp3.Call;
 import okhttp3.Request;
@@ -26,6 +30,7 @@ public class DirectDownloader implements VideoDownloader {
 
     private static final long PROGRESS_INTERVAL_MS = 500;
     private static final int BUFFER_SIZE = 16 * 1024;
+    private static final Pattern DISPOSITION_FILE_PATTERN = Pattern.compile("filename\\*?=(?:UTF-8'')?\"?([^\";\\r\\n]+)\"?", Pattern.CASE_INSENSITIVE);
 
     private final Download task;
     private final File target;
@@ -145,12 +150,13 @@ public class DirectDownloader implements VideoDownloader {
                     callback.onPaused();
                     return;
                 }
-                if (target.exists()) target.delete();
-                if (!partFile.renameTo(target)) {
-                    throw new IOException("Rename failed: " + target.getName());
+                File output = resolveOutputFile(response);
+                if (output.exists()) output.delete();
+                if (!partFile.renameTo(output)) {
+                    throw new IOException("Rename failed: " + output.getName());
                 }
                 callback.onProgress(100, downloaded, downloaded, 0);
-                callback.onSuccess(target);
+                callback.onSuccess(output);
             }
         } catch (Exception e) {
             if (canceled) return;
@@ -159,5 +165,28 @@ public class DirectDownloader implements VideoDownloader {
         } finally {
             call = null;
         }
+    }
+
+    private File resolveOutputFile(Response response) {
+        String ext = null;
+        String disposition = response.header("Content-Disposition");
+        if (!TextUtils.isEmpty(disposition)) {
+            Matcher matcher = DISPOSITION_FILE_PATTERN.matcher(disposition);
+            if (matcher.find()) ext = DownloadManager.extractVideoExtension(matcher.group(1).trim());
+        }
+        String contentType = response.header("Content-Type");
+        if (!TextUtils.isEmpty(contentType)) {
+            String mime = contentType.split(";")[0].trim().toLowerCase(Locale.ROOT);
+            if (mime.startsWith("video/")) {
+                task.setMimeType(mime);
+                if (ext == null) {
+                    String mapped = MimeTypeMap.getSingleton().getExtensionFromMimeType(mime);
+                    ext = DownloadManager.extractVideoExtension(mapped == null ? null : "file." + mapped);
+                }
+            }
+        }
+        if (ext == null) return target;
+        String name = task.getId() + "." + ext;
+        return name.equals(target.getName()) ? target : new File(target.getParentFile(), name);
     }
 }

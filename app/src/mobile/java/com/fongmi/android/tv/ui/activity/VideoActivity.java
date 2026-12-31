@@ -1313,7 +1313,8 @@ public class VideoActivity extends PlaybackActivity implements Clock.Callback, C
             return;
         }
         item.checkPic(getPic());
-        item.checkName(getName());
+        if (SiteApi.PUSH.equals(getKey()) && !TextUtils.isEmpty(getName())) item.setName(getName());
+        else item.checkName(getName());
         item.checkContent(getContent());
         mBinding.name.setText(item.getName());
         mFlagAdapter.addAll(item.getFlags());
