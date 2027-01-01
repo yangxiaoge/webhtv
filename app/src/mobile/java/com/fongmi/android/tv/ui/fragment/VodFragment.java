@@ -352,6 +352,8 @@ public class VodFragment extends BaseFragment implements ConfigListener, SiteLis
         Menu menu = mBinding.toolbar.getMenu();
         MenuItem fullscreen = menu.findItem(R.id.web_home_fullscreen);
         if (fullscreen != null) fullscreen.setVisible(Setting.isWebHomeFullscreen() && mWeb != null && mWeb.isVisible());
+        MenuItem enhance = menu.findItem(R.id.enhance);
+        if (enhance != null) enhance.setVisible(Setting.isEnhanceVisible());
     }
 
     private void setSearchLongClick() {
@@ -535,8 +537,15 @@ public class VodFragment extends BaseFragment implements ConfigListener, SiteLis
     }
 
     @Override
+    public void onHiddenChanged(boolean hidden) {
+        super.onHiddenChanged(hidden);
+        if (!hidden && mBinding != null) updateToolbarMenu();
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
+        updateToolbarMenu();
         if (mWeb != null) mWeb.onResume();
     }
 
