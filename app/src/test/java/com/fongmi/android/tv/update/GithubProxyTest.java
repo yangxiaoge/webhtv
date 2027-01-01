@@ -12,11 +12,14 @@ public class GithubProxyTest {
     @Test
     public void rewritesKnownProxyModes() {
         assertEquals(
-                "https://github.chenc.dev/github.com/fish2018/webhtv/releases/download/v1/mobile-arm64_v8a.apk",
-                GithubProxy.resolve("github_chenc", "", "").rewrite(ASSET));
+                "https://gh.monlor.com/https://github.com/fish2018/webhtv/releases/download/v1/mobile-arm64_v8a.apk",
+                GithubProxy.resolve("gh_monlor", "", "").rewrite(ASSET));
         assertEquals(
-                "https://gh.acmsz.top/https://github.com/fish2018/webhtv/releases/download/v1/mobile-arm64_v8a.apk",
-                GithubProxy.resolve("gh_acmsz", "", "").rewrite(ASSET));
+                "https://gh-proxy.com/https://github.com/fish2018/webhtv/releases/download/v1/mobile-arm64_v8a.apk",
+                GithubProxy.resolve("gh_proxy_com", "", "").rewrite(ASSET));
+        assertEquals(
+                "https://proxy.example/github.com/fish2018/webhtv/releases/download/v1/mobile-arm64_v8a.apk",
+                GithubProxy.resolve(GithubProxy.CUSTOM, "https://proxy.example", GithubProxy.MODE_STRIP_SCHEME).rewrite(ASSET));
     }
 
     @Test
