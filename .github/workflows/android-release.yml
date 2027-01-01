@@ -218,6 +218,7 @@ jobs:
         run: |
           python3 - <<'PY'
           import os
+          import subprocess
 
           raw = os.environ.get("RELEASE_NOTES_RAW", "").strip()
           notes = (
@@ -228,6 +229,16 @@ jobs:
               .replace('\\"', '"')
               .replace("\\'", "'")
           )
+          if not notes:
+              # 未手动填写更新说明时自动取最新提交标题，避免弹窗仅显示版本号
+              try:
+                  notes = subprocess.check_output(
+                      ["git", "log", "-1", "--pretty=%s"],
+                      text=True,
+                      encoding="utf-8",
+                  ).strip()
+              except Exception:
+                  notes = ""
           delimiter = "RELEASE_NOTES_EOF"
           while delimiter in notes:
               delimiter += "_"
