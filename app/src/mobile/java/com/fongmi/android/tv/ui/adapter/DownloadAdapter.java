@@ -167,10 +167,12 @@ public class DownloadAdapter extends RecyclerView.Adapter<DownloadAdapter.ViewHo
             binding.status.setText(context.getString(R.string.download_group_summary_downloading, total, done, active));
             long speed = group.totalSpeed();
             binding.size.setText(speed > 0 ? Formatter.formatFileSize(context, speed) + "/s" : formatBytes(context, group.totalBytes()));
+            binding.detail.setVisibility(View.GONE);
         } else {
             binding.progress.setVisibility(View.GONE);
             binding.status.setText(context.getString(R.string.download_group_summary, total, done));
             binding.size.setText(formatBytes(context, group.totalBytes()));
+            binding.detail.setVisibility(View.GONE);
         }
 
         binding.action.setVisibility(View.VISIBLE);
@@ -198,6 +200,9 @@ public class DownloadAdapter extends RecyclerView.Adapter<DownloadAdapter.ViewHo
         binding.progress.setVisibility(item.isCompleted() ? View.GONE : View.VISIBLE);
         binding.status.setText(formatStatus(context, item));
         binding.size.setText(formatMeta(context, item));
+        String detail = formatDetail(context, item);
+        binding.detail.setText(detail);
+        binding.detail.setVisibility(detail.isEmpty() ? View.GONE : View.VISIBLE);
         ImgUtil.load(item.getVodName(), item.getVodPic(), binding.image);
 
         if (item.isCompleted()) {
@@ -235,16 +240,22 @@ public class DownloadAdapter extends RecyclerView.Adapter<DownloadAdapter.ViewHo
     }
 
     private String formatMeta(Context context, Download item) {
-        if (item.isDownloading()) {
-            String speed = item.getSpeed() > 0 ? Formatter.formatFileSize(context, item.getSpeed()) + "/s" : "";
-            String size = item.getTotalSize() > 0
-                    ? Formatter.formatFileSize(context, item.getDownloadedSize()) + "/" + Formatter.formatFileSize(context, item.getTotalSize())
-                    : formatBytes(context, item.getDownloadedSize());
-            if (!size.isEmpty() && !speed.isEmpty()) return size + " · " + speed;
-            return !speed.isEmpty() ? speed : size;
+        if (item.isDownloading() && item.getSpeed() > 0) {
+            return Formatter.formatFileSize(context, item.getSpeed()) + "/s";
         }
         long bytes = item.getTotalSize() > 0 ? item.getTotalSize() : item.getDownloadedSize();
         return formatBytes(context, bytes);
+    }
+
+    private String formatDetail(Context context, Download item) {
+        if (!item.isDownloading() && item.getStatus() != Download.STATE_PAUSED) return "";
+        long done = item.getDownloadedSize();
+        long total = item.getTotalSize();
+        if (done <= 0 && total <= 0) return "";
+        if (total > 0) {
+            return Formatter.formatFileSize(context, done) + " / " + Formatter.formatFileSize(context, total);
+        }
+        return formatBytes(context, done);
     }
 
     private String formatBytes(Context context, long bytes) {
