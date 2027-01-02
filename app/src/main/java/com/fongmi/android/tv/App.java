@@ -1,12 +1,15 @@
 package com.fongmi.android.tv;
 
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.app.Application;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -109,7 +112,28 @@ public class App extends Application implements Application.ActivityLifecycleCal
         ProxySetting.apply();
         DanmakuSearchListFocusFixer.start();
         registerActivityLifecycleCallbacks(this);
-        post(this::startBackgroundServices, 1200);
+        // 仅主进程启动本地服务与 mDNS 注册，避免 :error_activity 子进程连环崩溃
+        if (isMainProcess()) post(this::startBackgroundServices, 1200);
+    }
+
+    private boolean isMainProcess() {
+        String packageName = getBaseContext().getPackageName();
+        String processName = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            processName = Application.getProcessName();
+        } else {
+            ActivityManager manager = (ActivityManager) getSystemService(Context.ACTIVITY_SERVICE);
+            if (manager != null && manager.getRunningAppProcesses() != null) {
+                int pid = Process.myPid();
+                for (ActivityManager.RunningAppProcessInfo info : manager.getRunningAppProcesses()) {
+                    if (info.pid == pid) {
+                        processName = info.processName;
+                        break;
+                    }
+                }
+            }
+        }
+        return processName == null || packageName.equals(processName);
     }
 
     @Override

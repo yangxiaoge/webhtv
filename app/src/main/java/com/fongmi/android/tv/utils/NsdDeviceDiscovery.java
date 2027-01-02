@@ -1,16 +1,21 @@
 package com.fongmi.android.tv.utils;
 
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.net.nsd.NsdManager;
 import android.net.nsd.NsdServiceInfo;
 import android.net.wifi.WifiManager;
 
+import androidx.core.content.ContextCompat;
+
 import com.fongmi.android.tv.App;
 import com.github.catvod.Proxy;
+import com.github.catvod.crawler.SpiderDebug;
 
 public class NsdDeviceDiscovery {
 
     private static final String SERVICE_TYPE = "_webhtv._tcp.";
+    private static final String PERMISSION_ACCESS_LOCAL_NETWORK = "android.permission.ACCESS_LOCAL_NETWORK";
 
     private static NsdManager.RegistrationListener registration;
 
@@ -24,6 +29,11 @@ public class NsdDeviceDiscovery {
 
     public static synchronized void register() {
         if (registration != null || Proxy.getPort() <= 0) return;
+        NsdManager manager = getManager();
+        if (manager == null || !hasLocalNetworkPermission()) {
+            SpiderDebug.log("nsd", "skip register: missing local network permission or NsdManager");
+            return;
+        }
         NsdServiceInfo service = new NsdServiceInfo();
         service.setServiceName("WebHTV-" + Util.getDeviceName());
         service.setServiceType(SERVICE_TYPE);
@@ -47,11 +57,21 @@ public class NsdDeviceDiscovery {
             public void onUnregistrationFailed(NsdServiceInfo serviceInfo, int errorCode) {
             }
         };
-        getManager().registerService(service, NsdManager.PROTOCOL_DNS_SD, registration);
+        try {
+            manager.registerService(service, NsdManager.PROTOCOL_DNS_SD, registration);
+        } catch (SecurityException | IllegalArgumentException e) {
+            registration = null;
+            SpiderDebug.log("nsd", "registerService failed: %s", e.getMessage());
+        }
     }
 
     public void start() {
         stop();
+        NsdManager manager = getManager();
+        if (manager == null || !hasLocalNetworkPermission()) {
+            SpiderDebug.log("nsd", "skip discover: missing local network permission or NsdManager");
+            return;
+        }
         acquireLock();
         discovery = new NsdManager.DiscoveryListener() {
             @Override
@@ -80,13 +100,20 @@ public class NsdDeviceDiscovery {
             public void onStopDiscoveryFailed(String serviceType, int errorCode) {
             }
         };
-        getManager().discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery);
+        try {
+            manager.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, discovery);
+        } catch (SecurityException | IllegalArgumentException e) {
+            discovery = null;
+            releaseLock();
+            SpiderDebug.log("nsd", "discoverServices failed: %s", e.getMessage());
+        }
     }
 
     public void stop() {
         if (discovery != null) {
             try {
-                getManager().stopServiceDiscovery(discovery);
+                NsdManager manager = getManager();
+                if (manager != null) manager.stopServiceDiscovery(discovery);
             } catch (Exception ignored) {
             }
             discovery = null;
@@ -95,18 +122,36 @@ public class NsdDeviceDiscovery {
     }
 
     private void resolve(NsdServiceInfo serviceInfo) {
-        getManager().resolveService(serviceInfo, new NsdManager.ResolveListener() {
-            @Override
-            public void onResolveFailed(NsdServiceInfo serviceInfo, int errorCode) {
-            }
+        NsdManager manager = getManager();
+        if (manager == null || !hasLocalNetworkPermission()) return;
+        try {
+            manager.resolveService(serviceInfo, new NsdManager.ResolveListener() {
+                @Override
+                public void onResolveFailed(NsdServiceInfo serviceInfo, int errorCode) {
+                }
 
-            @Override
-            public void onServiceResolved(NsdServiceInfo serviceInfo) {
-                if (serviceInfo.getHost() == null || serviceInfo.getPort() <= 0) return;
-                String url = "http://" + serviceInfo.getHost().getHostAddress() + ":" + serviceInfo.getPort();
-                App.post(() -> listener.onServiceFound(url));
-            }
-        });
+                @Override
+                public void onServiceResolved(NsdServiceInfo serviceInfo) {
+                    if (serviceInfo.getHost() == null || serviceInfo.getPort() <= 0) return;
+                    String url = "http://" + serviceInfo.getHost().getHostAddress() + ":" + serviceInfo.getPort();
+                    App.post(() -> listener.onServiceFound(url));
+                }
+            });
+        } catch (SecurityException | IllegalArgumentException e) {
+            SpiderDebug.log("nsd", "resolveService failed: %s", e.getMessage());
+        }
+    }
+
+    private static boolean hasLocalNetworkPermission() {
+        Context context = App.get();
+        if (context == null) return false;
+        try {
+            context.getPackageManager().getPermissionInfo(PERMISSION_ACCESS_LOCAL_NETWORK, 0);
+        } catch (PackageManager.NameNotFoundException ignored) {
+            // 低版本系统未定义 ACCESS_LOCAL_NETWORK 权限时直接放行
+            return true;
+        }
+        return ContextCompat.checkSelfPermission(context, PERMISSION_ACCESS_LOCAL_NETWORK) == PackageManager.PERMISSION_GRANTED;
     }
 
     private void acquireLock() {
